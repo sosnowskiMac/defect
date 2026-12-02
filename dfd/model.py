@@ -17,7 +17,7 @@ def pick_device(name: str = "auto") -> torch.device:
     return torch.device("cpu")
 
 
-def greedy_coreset(x: torch.Tensor, n: int, proj_dim: int = 128, seed: int = 0) -> torch.Tensor:
+def greedy_coreset(x: torch.Tensor, n: int, proj_dim: int = 128, seed: int = 0, progress: bool = True) -> torch.Tensor:
     N = x.shape[0]
     if n >= N:
         return torch.arange(N)
@@ -29,7 +29,7 @@ def greedy_coreset(x: torch.Tensor, n: int, proj_dim: int = 128, seed: int = 0) 
     idx = [int(torch.randint(N, (1,), generator=g))]
     min_d = (z - z[idx[0]]).norm(dim=1)
     
-    for _ in tqdm(range(n - 1), desc="Building Coreset"):
+    for _ in tqdm(range(n - 1), desc="Building Coreset", disable=not progress):
         i = int(torch.argmax(min_d))
         idx.append(i)
         min_d = torch.minimum(min_d, (z - z[i]).norm(dim=1))

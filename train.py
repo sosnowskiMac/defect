@@ -7,7 +7,7 @@ import torch
 from torch.utils.data import DataLoader
 from tqdm import tqdm
 
-from dfd.data import GoodDataset, eval_transform, list_images, split_train_val
+from dfd.data import AUG_LEVELS, GoodDataset, build_passes, list_images, save_aug_preview, split_train_val
 from dfd.model import PatchCore, pick_device
 from dfd.calibrate import calibrate
 
@@ -18,6 +18,10 @@ def main():
     ap.add_argument("--out", default="runs/exp", help="output dir")
     ap.add_argument("--backbone", default="wide_resnet50_2", help="wide_resnet50_2 | resnet50 | resnet18")
     ap.add_argument("--size", type=int, default=256)
+    ap.add_argument("--aug", default="none", choices=AUG_LEVELS, help="input augmentation preset")
+    ap.add_argument("--aug_copies", type=int, default=2, help="number of augmented passes over train/good")
+    ap.add_argument("--no_flip", action="store_true", help="disable random flips in augmentation presets")
+    ap.add_argument("--max_train", type=int, default=0, help="optional cap on training good images (0 = all)")
     ap.add_argument("--coreset_ratio", type=float, default=0.2)
     ap.add_argument("--max_patches", type=int, default=400_000)
     ap.add_argument("--val_frac", type=float, default=0.1, help="good images held out for threshold calibration")
@@ -33,11 +37,14 @@ def main():
     paths = list_images(Path(a.data) / "train" / "good")
     assert paths, f"no images in {a.data}/train/good"
     train_p, val_p = split_train_val(paths, a.val_frac, a.seed)
+    if a.max_train and a.max_train < len(train_p):
+        train_p = train_p[:a.max_train]
     print(f"{len(paths)} good images -> {len(train_p)} train / {len(val_p)} calibration | device {pick_device(a.device)}")
 
     model = PatchCore(a.backbone, a.size, a.device, pretrained=not a.no_pretrained)
 
-    passes = [eval_transform(a.size)]
+    passes = build_passes(a.size, a.aug, a.aug_copies, a.no_flip)
+    save_aug_preview(train_p, passes, out / "augmentation_preview.png")
     total = math.ceil(len(train_p) / a.batch_size) * len(passes)
 
     def batches():

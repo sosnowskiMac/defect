@@ -12,6 +12,7 @@ def main():
 
     model = PatchCore.load(a.model)
     thr = model.calib["val_good_mean"] + a.sigma * model.calib["val_good_std"]
+    model.calib["mode"] = f"good_{a.sigma:g}sigma"
     model.calib["good_thr"] = thr
     model.calib["image_thr"] = thr
     model.calib["pixel_thr"] = thr

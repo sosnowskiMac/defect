@@ -40,12 +40,13 @@ def calibrate(model, val_paths, log=print):
 
     chosen = {"image_thr": thr_good, "pixel_thr": thr_good}
     out = {**chosen,
+           "mode": "good_3sigma",
            "good_thr": thr_good,
            "val_good_mean": float(g_scores.mean()), "val_good_std": float(g_scores.std()),
            "val_good_max": float(g_scores.max()),
            "n_val_good": len(g_scores)}
     log(f"calibration : image_thr={out['image_thr']:.3f} pixel_thr={out['pixel_thr']:.3f} "
-        f"(good max {out['val_good_max']:.3f}")
+        f"(good max {out['val_good_max']:.3f})")
     return out
 
 if __name__ == "__main__":
