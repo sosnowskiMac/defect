@@ -1,0 +1,256 @@
+\documentclass[aspectratio=169,9pt]{beamer}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[polish]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc}
+\usepackage{colortbl}
+
+% Motyw i nowoczesna paleta kolorów
+\usetheme{Madrid}
+\usecolortheme{default}
+
+\definecolor{NavyPrimary}{HTML}{0F2942}
+\definecolor{TealAccent}{HTML}{0F766E}
+\definecolor{TealLight}{HTML}{F0FDFA}
+\definecolor{AmberAccent}{HTML}{B45309}
+\definecolor{AmberLight}{HTML}{FFFBEB}
+\definecolor{RedWarn}{HTML}{B91C1C}
+\definecolor{RedLight}{HTML}{FEF2F2}
+\definecolor{SlateBg}{HTML}{F8FAFC}
+\definecolor{SlateBorder}{HTML}{CBD5E1}
+\definecolor{MutedText}{HTML}{475569}
+
+\setbeamercolor{palette primary}{bg=NavyPrimary,fg=white}
+\setbeamercolor{palette secondary}{bg=TealAccent,fg=white}
+\setbeamercolor{palette tertiary}{bg=NavyPrimary,fg=white}
+\setbeamercolor{structure}{fg=NavyPrimary}
+\setbeamercolor{frametitle}{bg=NavyPrimary,fg=white}
+\setbeamercolor{framesubtitle}{bg=NavyPrimary,fg=white!82}
+\setbeamercolor{title}{bg=NavyPrimary,fg=white}
+
+\setbeamercolor{block title}{bg=NavyPrimary,fg=white}
+\setbeamercolor{block body}{bg=SlateBg,fg=black}
+\setbeamercolor{block title example}{bg=TealAccent,fg=white}
+\setbeamercolor{block body example}{bg=TealLight,fg=black}
+\setbeamercolor{block title alerted}{bg=RedWarn,fg=white}
+\setbeamercolor{block body alerted}{bg=RedLight,fg=black}
+
+\setbeamertemplate{blocks}[rounded][shadow=false]
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize items}[circle]
+\setbeamertemplate{enumerate items}[default]
+
+% Kompaktowe odstępy na listach dla czystego układu 16:9
+\makeatletter
+\g@addto@macro\@listi{\setlength{\itemsep}{2.5pt}\setlength{\topsep}{2pt}}
+\g@addto@macro\@listii{\setlength{\itemsep}{1.5pt}\setlength{\topsep}{1pt}}
+\makeatother
+
+% Czysta stopka z numeracją slajdów
+\setbeamertemplate{footline}{%
+  \leavevmode%
+  \hbox{%
+    \begin{beamercolorbox}[wd=.78\paperwidth,ht=2.4ex,dp=1ex,leftskip=1.2em]{author in head/foot}%
+      \usebeamerfont{author in head/foot}\textcolor{white!85}{Detekcja i lokalizacja defektów wizualnych bez nadzoru (PatchCore)}
+    \end{beamercolorbox}%
+    \begin{beamercolorbox}[wd=.22\paperwidth,ht=2.4ex,dp=1ex,rightskip=1.2em,right]{date in head/foot}%
+      \usebeamerfont{date in head/foot}\insertframenumber{} / \inserttotalframenumber
+    \end{beamercolorbox}%
+  }%
+  \vskip0pt%
+}
+
+\title[Detekcja defektów (PatchCore)]{Detekcja i lokalizacja defektów wizualnych\\w uczeniu nienadzorowanym}
+\author{Maciej Sosnowski, Michał Piechota}
+\date{}
+
+\begin{document}
+
+% ===========================================================================
+% SLAJD 1: Tytułowy
+% ===========================================================================
+\begin{frame}[plain]
+  \vspace{0.7cm}
+  \titlepage
+  \vspace{-0.2cm}
+\end{frame}
+
+% ===========================================================================
+% SLAJD 2: Problem (1)
+% ===========================================================================
+\begin{frame}{1. Definicja problemu}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.46\textwidth}
+      \begin{block}{Zadanie}
+        Na linii produkcyjnej dysponujemy setkami zdjęć \textbf{poprawnych detali}, lecz brakuje reprezentatywnego zbioru wad:
+        \begin{itemize}
+          \item defekty są rzadkie,
+          \item zbiór potencjalnych uszkodzeń jest \textbf{otwarty} (rysy, pęknięcia, zabrudzenia, braki elementów),
+          \item klasyfikator nadzorowany zawodzi na nieznanych typach anomalii.
+        \end{itemize}
+      \end{block}
+
+      \vspace{0.08cm}
+      \begin{exampleblock}{Wymagane rozwiązanie}
+        \begin{enumerate}
+          \item \textbf{Klasyfikacja obrazu}: decyzja \emph{dobry} vs \emph{wadliwy}.
+          \item \textbf{Lokalizacja}: maska wskazująca obszar uszkodzenia.
+        \end{enumerate}
+      \end{exampleblock}
+    \end{column}
+
+    \begin{column}{0.51\textwidth}
+      \centering
+      \includegraphics[width=\linewidth,height=0.70\textheight,keepaspectratio]{figures/mvtec_problem_examples.png}
+
+      \vspace{0.04cm}
+      {\scriptsize\textcolor{MutedText}{Przykłady z MVTec AD: różnorodność tekstur i geometrii obiektów.}}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ===========================================================================
+% SLAJD 3: Cele i kryteria (2)
+% ===========================================================================
+\begin{frame}{2. Cele i kryteria}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.32\textwidth}
+      \begin{block}{1. Skuteczna detekcja i maski}
+        \begin{itemize}
+          \item Trening \textbf{wyłącznie} na obrazach bez wad (\texttt{train/good}).
+          \item Precyzyjna segmentacja kształtu wady.
+        \end{itemize}
+      \end{block}
+    \end{column}
+
+    \begin{column}{0.32\textwidth}
+      \begin{exampleblock}{2. Kalibracja bez defektów}
+        \begin{itemize}
+          \item Wysoka czułość (\textbf{Recall}) przy względnie niskim odsetku fałszywych alarmów (\textbf{FPR}).
+        \end{itemize}
+      \end{exampleblock}
+    \end{column}
+
+    \begin{column}{0.32\textwidth}
+      \begin{block}{3. Generalizacja}
+        \begin{itemize}
+          \item Poprawa działania w obliczu małej liczby próbek.
+          \item Zbadanie wpływu \textbf{augmentacji wejścia} oraz \textbf{klasycznego preprocessingu} na bank pamięci i próg $\tau$.
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ===========================================================================
+% SLAJD 4: Architektura PatchCore (3)
+% ===========================================================================
+\begin{frame}{3. Detektor PatchCore}
+  \begin{figure}
+    \centering
+    \includegraphics[width=\linewidth,height=0.73\textheight,keepaspectratio]{figures/patch_core.png}
+    \caption{Schemat metody PatchCore. Roth, Karsten, et al. "Towards total recall in industrial anomaly detection." 2022 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR). IEEE, 2022.}
+  \end{figure}
+\end{frame}
+
+% ===========================================================================
+% SLAJD 5: Badanie wpływu augmentacji wejścia (4)
+% ===========================================================================
+\begin{frame}{4. Badanie wpływu augmentacji wejścia}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.45\textwidth}
+      \begin{block}{Kiedy i jakie augmentacje stosowano?}
+        \begin{itemize}
+          \item \textbf{Kiedy}: głównie \textbf{w treningu} (dodatkowe przebiegi \texttt{train/good} zagęszczają wzorce w banku pamięci; test bez zmian) oraz opcjonalnie \textbf{w inferencji (TTA)} przez uśrednianie map dla odbić.
+          \item \textbf{Jakie}: bezstratna \textbf{grupa $D_4$} (obroty $90^\circ$ + odbicia), \textbf{obroty ciągłe} ($\pm 10^\circ, \pm 15^\circ, 360^\circ$), przekształcenia afiniczne i kadrowanie, \textbf{ColorJitter} oraz \textbf{rozmycie z szumem}.
+        \end{itemize}
+      \end{block}
+
+    \end{column}
+
+    \begin{column}{0.52\textwidth}
+      \centering
+      \includegraphics[width=\linewidth,height=0.73\textheight,keepaspectratio]{figures/aug_interpolation_pl.png}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ===========================================================================
+% SLAJD 6: Przykłady przed i po augmentacji (5)
+% ===========================================================================
+\begin{frame}{5. Przykłady obrazów przed i po augmentacji}
+  \framesubtitle{Porównanie surowych obrazów \texttt{train/good} z wariantami dodawanymi do banku pamięci (w ramkach przybliżenie krawędzi 2,4$\times$)}
+  \centering
+  \includegraphics[width=0.98\textwidth,height=0.80\textheight,keepaspectratio]{figures/aug_examples_pl.png}
+\end{frame}
+
+% ===========================================================================
+% SLAJD 7: Klasyczny preprocessing obrazu - Metody 1 i 2 (6)
+% ===========================================================================
+\begin{frame}{6. Klasyczny preprocessing obrazu: Kontrast i oświetlenie}
+  \framesubtitle{Deterministyczne filtry aplikowane identycznie do zbiorów \texttt{train}, \texttt{val} i \texttt{test} przed siecią \texttt{WideResNet-50-2}}
+  \centering
+  \includegraphics[width=0.95\textwidth,height=0.40\textheight,keepaspectratio]{../experiments/classical_preprocessing/figures/01_anatomia_clahe.png}
+
+  \vspace{0.10cm}
+  \includegraphics[width=0.88\textwidth,height=0.40\textheight,keepaspectratio]{../experiments/classical_preprocessing/figures/02_anatomia_retinex.png}
+\end{frame}
+
+% ===========================================================================
+% SLAJD 8: Klasyczny preprocessing obrazu - Metody 3 i 4 (7)
+% ===========================================================================
+\begin{frame}{7. Klasyczny preprocessing obrazu: Odszumianie i wyostrzanie}
+  \framesubtitle{Filtracja w rozdzielczości $512\times512$ przed skalowaniem do $256\times256$ (ochrona krawędzi i mikrodefektów przed decymacją)}
+  \centering
+  \includegraphics[width=0.88\textwidth,height=0.40\textheight,keepaspectratio]{../experiments/classical_preprocessing/figures/03_anatomia_bilateral.png}
+
+  \vspace{0.10cm}
+  \includegraphics[width=0.95\textwidth,height=0.40\textheight,keepaspectratio]{../experiments/classical_preprocessing/figures/04_anatomia_unsharp.png}
+\end{frame}
+
+% ===========================================================================
+% SLAJD 9: Wnętrze PatchCore - PCA cech CNN i mapy anomalii (8)
+% ===========================================================================
+\begin{frame}{8. Wpływ preprocessingu na cechy CNN (PCA) i mapy anomalii}
+  \centering
+  \includegraphics[width=0.97\textwidth,height=0.75\textheight,keepaspectratio]{../experiments/classical_preprocessing/figures/07_wnetrze_patchcore_tile_wood.png}
+
+  \vspace{0.05cm}
+  {\scriptsize\textcolor{MutedText}{Na ziarnistych teksturach (\texttt{tile}) filtr bilateralny wycisza szum cętek tła na mapie $M/\tau$, podczas gdy CLAHE silnie wzmacnia ziarno.}}
+\end{frame}
+
+% ===========================================================================
+% SLAJD 10: Wyniki klasycznego preprocessingu - Image AUROC (9)
+% ===========================================================================
+\begin{frame}{9. Wyniki preprocessingu: Detekcja obrazu (30 modeli, bank = 2560)}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \centering
+      \includegraphics[width=\linewidth,height=0.75\textheight,keepaspectratio]{../experiments/classical_preprocessing/figures/09_heatmapa_image_auroc_pl.png}
+    \end{column}
+
+    \begin{column}{0.45\textwidth}
+      \begin{alertblock}{Brak jednego uniwersalnego filtra}
+        Zamrożony \texttt{WideResNet-50-2} oczekuje naturalnych barw sRGB — globalnie tylko \textbf{Unsharp} lekko podnosi średni AUROC (\texttt{0,9498 $\to$ 0,9503}).
+      \end{alertblock}
+
+      \vspace{0.04cm}
+      \begin{exampleblock}{Dobór metody do specyfiki problemu}
+        \begin{itemize}
+          \item \textbf{Gładkie detale} (\texttt{pill}, \texttt{capsule}): \textbf{Unsharp} daje \textbf{+0,76 / +0,72 pp AUROC} (\texttt{faulty\_imprint = 1,000}, \texttt{scratch} $+3{,}0$ pp).
+          \item \textbf{Tekstury} (\texttt{wood}): \textbf{Bilateral} obniża błąd o połowę (\textbf{0,984 $\to$ 0,992}); pomaga też \textbf{Retinex} (brak granicy tła).
+          \item \textbf{Małe detale na tle} (\texttt{screw}, \texttt{pill}): Retinex daje poświatę \emph{halo}, a CLAHE wzmacnia szum tła.
+        \end{itemize}
+      \end{exampleblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\end{document}
